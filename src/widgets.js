@@ -50,20 +50,29 @@ const MUNICIPALITY_NAME = Object.fromEntries(
 
 const locale = (language) => (LANGUAGES.includes(language) ? language : 'en');
 
+// Intl formatters hold native memory the GC does not see: build each one once
+// (per language) and reuse it, rather than at every widget render.
+const formatters = new Map();
+function formatter(language, options) {
+  const key = `${locale(language)}|${JSON.stringify(options)}`;
+  let format = formatters.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale(language), options);
+    formatters.set(key, format);
+  }
+  return format;
+}
+
+const DATE_OPTIONS = { dateStyle: 'medium', timeZone: 'UTC' };
+const TIME_OPTIONS = { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Brussels' };
+
 /** A date as the user of the dashboard reads it. */
 function formatDate(date, language) {
-  return new Intl.DateTimeFormat(locale(language), {
-    dateStyle: 'medium',
-    timeZone: 'UTC',
-  }).format(new Date(`${date}T12:00:00Z`));
+  return formatter(language, DATE_OPTIONS).format(new Date(`${date}T12:00:00Z`));
 }
 
 function formatTime(instant, language) {
-  return new Intl.DateTimeFormat(locale(language), {
-    dateStyle: 'short',
-    timeStyle: 'short',
-    timeZone: 'Europe/Brussels',
-  }).format(new Date(instant));
+  return formatter(language, TIME_OPTIONS).format(new Date(instant));
 }
 
 function consumptionContent(gladys, service, { settings, language }) {
